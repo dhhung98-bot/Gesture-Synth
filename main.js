@@ -13,6 +13,8 @@ import {
   X,
 } from "lucide";
 import "./track.js";
+import { played } from "./lesson.js";
+import { degrees } from "./harmony.js";
 import * as synth from "./synth";
 import { animate } from "./waves";
 import { setupCamera } from "./tracking";
@@ -48,7 +50,7 @@ const colors = [
   "#ceb3f4",
 ];
 const roots = ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"];
-const degrees = [0, 2, 4, 5, 7, 9, 11];
+
 const qualities = ["maj7", "m7", "m7", "maj7", "7", "m7", "ø7"];
 const key = get("key");
 const voicing = get("voicing");
@@ -93,11 +95,12 @@ function changeKey() {
   });
   pads.forEach((pad, i) => {
     pad.firstChild.textContent = scale[i] + qualities[i];
-    get("lanes").children[i].textContent = scale[i];
+    get("lanes").children[i].textContent = (i + 1) + " · " + scale[i];
   });
   render();
 }
 function render() {
+  played(source === null ? null : selected);
   const inversion = voicing.selectedIndex;
   const order = [0, 2, 4, 6]
     .map((step, i) => selected + step + (i < inversion ? 7 : 0))

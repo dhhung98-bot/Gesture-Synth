@@ -1,3 +1,4 @@
+import { message, resetLesson, teach } from "./lesson.js";
 const audio = document.querySelector("audio");
 const fileInput = document.getElementById("track-file");
 const title = document.getElementById("track-name");
@@ -8,9 +9,11 @@ const seek = document.getElementById("seek");
 const canvas = document.getElementById("waveform");
 const youtube = document.getElementById("youtube");
 const link = document.getElementById("song-url");
-let trackUrl;
+let trackUrl, request;
 
 function clearTrack() {
+  request?.abort();
+  resetLesson();
   youtube.replaceChildren();
   youtube.hidden = true;
   audio.hidden = false;
@@ -51,19 +54,20 @@ function progress() {
   timeline.style.setProperty("--played", (100 * audio.currentTime / audio.duration) + "%");
 }
 
-async function analyze(file, url) {
+async function analyze(file, url, signal) {
+  message("Reading audio…");
   try {
     // Downsample only the visualization. Playback uses the original file.
     const decoder = new OfflineAudioContext(1, 1, 8000);
     const buffer = await decoder.decodeAudioData(await file.arrayBuffer());
-    if (url !== trackUrl) return;
+    if (signal?.aborted || url !== trackUrl) return;
     drawWaveform(buffer);
     progress();
     timeline.hidden = false;
+    teach(buffer);
   } catch {
-    if (url !== trackUrl) return;
-    error.textContent = "Waveform unavailable. Use the player to seek.";
-    error.hidden = false;
+    if (signal?.aborted || url !== trackUrl) return;
+    message("Audio analysis unavailable. Use the player to seek.");
   }
 }
 
@@ -83,7 +87,7 @@ fileInput.onchange = () => {
     progress();
     if (file.size <= 100 * 1024 * 1024 && audio.duration <= 3600) {
       analyze(file, trackUrl);
-    }
+    } else message("For gesture guidance, import a song under 100 MB and one hour.");
   };
 };
 audio.onerror = () => {
@@ -145,12 +149,31 @@ document.getElementById("link-form").onsubmit = (event) => {
     audio.hidden = true;
     youtube.hidden = false;
     title.textContent = "YouTube";
+    message("YouTube playback only. Import an audio file for step-by-step gesture guidance.");
   } else {
     trackUrl = song.audioUrl.href;
     title.textContent = song.audioUrl.pathname.split("/").pop() || song.audioUrl.hostname;
     audio.src = trackUrl;
+    request = new AbortController();
+    analyzeLink(trackUrl, request.signal);
   }
   player.hidden = false;
   link.value = "";
   link.blur();
 };
+
+async function analyzeLink(url, signal) {
+  message("Checking audio for gesture guidance…");
+  try {
+    const response = await fetch(url, { signal, credentials: "omit" });
+    const bytes = Number(response.headers.get("content-length"));
+    if (!response.ok || !bytes || bytes > 100 * 1024 * 1024) {
+      await response.body?.cancel();
+      throw new Error("Unavailable audio size");
+    }
+    const file = await response.blob();
+    if (!signal.aborted) await analyze(file, url, signal);
+  } catch {
+    if (!signal.aborted) message("Playback only. Import the audio file to get gesture guidance.");
+  }
+}

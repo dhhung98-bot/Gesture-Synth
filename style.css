@@ -600,3 +600,44 @@ button[value] {
     align-self: start;
   }
 }
+
+#lesson:not([hidden]) {
+  display: flex;
+  gap: 12px 24px;
+  align-items: center;
+  flex-wrap: wrap;
+  background: #28272c;
+  color: white;
+  padding: 15px 20px;
+  border-radius: 18px;
+  margin-bottom: 12px;
+}
+#lesson > div { flex: 1 1 260px; }
+#target { display: block; font-size: 22px; color: #ffaf8f; }
+#gesture, #analysis { font-size: 14px; }
+#analysis { margin: 10px 0 0; }
+#lesson.matched #target { color: #8ef3bb; }
+#upcoming { font-weight: 600; }
+#speed {
+  appearance: auto;
+  background: #fff;
+  color: #222;
+  width: auto;
+  padding: 7px;
+  border-radius: 9px;
+}
+#lanes span.target {
+  background: #ff764837;
+  box-shadow: inset 0 0 0 3px #ffad76;
+  color: #fff;
+  font-weight: 700;
+}
+#lesson.matched + .stage #lanes span.target {
+  background: #5effa543;
+  box-shadow: inset 0 0 0 3px #8ef3bb;
+}
+.pad.target {
+  outline: 3px solid #242320;
+  outline-offset: 2px;
+}
+#key:disabled { opacity: 1; cursor: default; }

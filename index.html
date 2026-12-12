@@ -22,6 +22,15 @@
           </div>
         </div>
       </header>
+      <section id="lesson" aria-label="Gesture guide" hidden>
+        <div><b id="target"></b><span id="gesture"></span></div>
+        <span id="upcoming"></span>
+        <select id="speed" aria-label="Practice speed">
+          <option value="0.5">0.5×</option>
+          <option value="0.75">0.75×</option>
+          <option value="1" selected>1×</option>
+        </select>
+      </section>
       <section class="stage">
         <video muted playsinline></video>
         <canvas id="waves"></canvas>
@@ -62,6 +71,7 @@
             <button id="remove" aria-label="Remove track"><i data-lucide="x"></i></button>
           </div>
         </div>
+        <p id="analysis" role="status" hidden></p>
         <p id="track-error" role="alert" hidden></p>
       </section>
       <div class="heading">
@@ -121,6 +131,11 @@
       <h3>Play the pads</h3>
       Hold a pad or its letter key to play. Release to stop. The display keeps
       your last chord and lists notes from low to high.
+      <h3>Follow the song</h3>
+      Import a song and wait for the chord guide. Press play, then point your
+      right index finger up in the glowing lane. Count from left to right.
+      Hold until the cue changes and curl your finger to rest. Slow down to
+      0.5× to practise. The guide estimates a simplified accompaniment.
       <h3>Right hand · Chords</h3>
       Face your palms toward the camera. Point up with your right index finger
       and move its tip across the seven zones on the right of the mirrored view.
