@@ -592,10 +592,10 @@ button[value] {
     column-gap: 16px;
   }
   main:has(#youtube:not([hidden])) > * { grid-column: 1 / -1; }
-  main:has(#youtube:not([hidden])) .stage { grid-column: 1; grid-row: 2; }
+  main:has(#youtube:not([hidden])) .stage { grid-column: 1; grid-row: 3; }
   main:has(#youtube:not([hidden])) .track {
     grid-column: 2;
-    grid-row: 2;
+    grid-row: 3;
     margin-top: 0;
     align-self: start;
   }
@@ -641,3 +641,17 @@ button[value] {
   outline-offset: 2px;
 }
 #key:disabled { opacity: 1; cursor: default; }
+
+.video-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.video-actions button {
+  padding: 9px 15px;
+  border-radius: 24px;
+  background: #ffd7c6;
+}
+.video-actions button:disabled { opacity: 0.6; }
+.video-actions button[hidden] { display: none; }

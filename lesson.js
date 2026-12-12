@@ -9,6 +9,7 @@ let worker, lanes, originalKey, frame;
 let current = -1;
 let playing = null;
 let finished = false;
+let videoPlayer;
 
 function feedback() {
   const matched = current >= 0 && current === playing;
@@ -26,11 +27,17 @@ export function played(index) {
 }
 
 function update() {
+  if (videoPlayer) return;
+  showCue(audio.currentTime, audio.ended);
+}
+
+function showCue(time, ended) {
   if (!lanes) return;
-  const index = Math.floor(audio.currentTime / step);
-  const target = audio.ended ? -1 : lanes[index] ?? -1;
-  if (current === target && finished === audio.ended) return;
-  finished = audio.ended;
+  const index = Math.floor(time / step);
+  const unknown = !ended && lanes[index] === undefined;
+  const target = ended ? -1 : lanes[index] ?? -1;
+  if (current === target && finished === ended && !videoPlayer) return;
+  finished = ended;
   current = target;
   const pads = [...get("pads").children];
   pads.forEach((pad, i) => {
@@ -39,13 +46,17 @@ function update() {
   });
   const describe = lane => lane < 0 ? "Rest" :
     pads[lane].firstChild.textContent + " · Lane " + (lane + 1) + " (" + pads[lane].lastChild.textContent + ")";
-  get("target").textContent = audio.ended ? "Finished" : describe(current);
+  get("target").textContent = ended ? "Finished" : describe(current);
   let next = index + 1;
   while (next < lanes.length && lanes[next] === current) next++;
-  get("upcoming").textContent = !audio.ended && next < lanes.length
+  get("upcoming").textContent = !ended && lanes[next] !== undefined
     ? "Next · " + describe(lanes[next]) : "";
   feedback();
-  if (audio.ended) get("gesture").textContent = "Replay to practise again";
+  if (unknown) {
+    get("target").textContent = "No cue yet";
+    get("gesture").textContent = "Play this section with Learn song to add cues";
+  }
+  if (ended) get("gesture").textContent = "Replay to practise again";
 }
 
 function tick() {
@@ -59,6 +70,7 @@ audio.addEventListener("play", () => {
 for (const event of ["seeked", "timeupdate", "ended"]) audio.addEventListener(event, update);
 
 export function resetLesson() {
+  videoPlayer = null;
   worker?.terminate();
   worker = null;
   cancelAnimationFrame(frame);
@@ -105,4 +117,22 @@ export function teach(buffer) {
   worker.postMessage({ samples, rate: buffer.sampleRate }, [samples.buffer]);
 }
 
-get("speed").onchange = event => { audio.playbackRate = Number(event.target.value); };
+export function videoGuide(player, result, time, ended = false) {
+  if (!result?.score) return;
+  videoPlayer = player;
+  if (originalKey === undefined) originalKey = key.selectedIndex;
+  if (key.selectedIndex !== result.key) {
+    key.selectedIndex = result.key;
+    key.dispatchEvent(new Event("change"));
+  }
+  key.disabled = true;
+  lanes = result.lanes;
+  panel.hidden = false;
+  showCue(time, ended);
+}
+
+get("speed").onchange = event => {
+  const speed = Number(event.target.value);
+  if (videoPlayer) videoPlayer.setPlaybackRate(speed);
+  else audio.playbackRate = speed;
+};

@@ -1,3 +1,4 @@
+import { mountVideo, removeVideo } from "./video-guide.js";
 import { message, resetLesson, teach } from "./lesson.js";
 const audio = document.querySelector("audio");
 const fileInput = document.getElementById("track-file");
@@ -13,6 +14,7 @@ let trackUrl, request;
 
 function clearTrack() {
   request?.abort();
+  removeVideo();
   resetLesson();
   youtube.replaceChildren();
   youtube.hidden = true;
@@ -139,7 +141,10 @@ document.getElementById("link-form").onsubmit = (event) => {
     frame.title = "YouTube backing track";
     frame.referrerPolicy = "strict-origin-when-cross-origin";
     frame.allow = "encrypted-media; picture-in-picture; fullscreen";
-    frame.src = "https://www.youtube-nocookie.com/embed/" + song.videoId;
+    frame.id = "song-video";
+    frame.allow += "; autoplay";
+    frame.src = "https://www.youtube-nocookie.com/embed/" + song.videoId
+      + "?enablejsapi=1&playsinline=1&origin=" + encodeURIComponent(location.origin);
     const fallback = document.createElement("a");
     fallback.href = "https://www.youtube.com/watch?v=" + song.videoId;
     fallback.target = "_blank";
@@ -149,7 +154,7 @@ document.getElementById("link-form").onsubmit = (event) => {
     audio.hidden = true;
     youtube.hidden = false;
     title.textContent = "YouTube";
-    message("YouTube playback only. Import an audio file for step-by-step gesture guidance.");
+    mountVideo(frame, youtube);
   } else {
     trackUrl = song.audioUrl.href;
     title.textContent = song.audioUrl.pathname.split("/").pop() || song.audioUrl.hostname;

@@ -3,6 +3,10 @@ export const degrees = [0, 2, 4, 5, 7, 9, 11];
 export const step = 0.5;
 
 export function estimate(samples, rate) {
+  return classify(profilesFor(samples, rate));
+}
+
+export function profilesFor(samples, rate) {
   const hop = Math.round(rate * step);
   const window = Float32Array.from({ length: hop }, (_, i) =>
     0.5 - 0.5 * Math.cos(2 * Math.PI * i / hop));
@@ -10,14 +14,14 @@ export function estimate(samples, rate) {
   const coefficients = Array.from({ length: 60 }, (_, i) =>
     2 * Math.cos(2 * Math.PI * 440 * 2 ** ((i + 36 - 69) / 12) / rate));
   const profiles = [];
-  let loudest = 0;
+
   for (let start = 0; start < samples.length; start += hop) {
     let energy = 0;
     for (let i = 0; i < hop; i++) {
       frame[i] = (samples[start + i] || 0) * window[i];
       energy += frame[i] ** 2;
     }
-    loudest = Math.max(loudest, energy);
+
     const notes = new Float32Array(12);
     // Goertzel filters measure pitch energy without storing a full spectrogram.
     if (energy > 1e-6) coefficients.forEach((coefficient, index) => {
@@ -34,6 +38,12 @@ export function estimate(samples, rate) {
     if (total) for (let i = 0; i < 12; i++) notes[i] /= total;
     profiles.push({ notes, energy });
   }
+  return profiles;
+}
+
+export function classify(profiles) {
+  let loudest = 0;
+  profiles.forEach(({ energy }) => { loudest = Math.max(loudest, energy); });
   let best = { score: -Infinity };
   for (let key = 0; key < 12; key++) {
     const scale = degrees.map(offset => (offset + key) % 12);
