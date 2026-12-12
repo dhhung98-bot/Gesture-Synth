@@ -12,6 +12,7 @@ import {
   SlidersHorizontal,
   X,
 } from "lucide";
+import "./track.js";
 import * as synth from "./synth";
 import { animate } from "./waves";
 import { setupCamera } from "./tracking";
@@ -142,6 +143,7 @@ function dynamics() {
 }
 function updateVolume() {
   const muted = volume.value === "0";
+  document.querySelector("audio").muted = muted;
   get("mute").setAttribute("aria-label", muted ? "Unmute" : "Mute");
   get("mute").innerHTML =
     '<i data-lucide="' + (muted ? "volume-x" : "volume-2") + '"></i>';

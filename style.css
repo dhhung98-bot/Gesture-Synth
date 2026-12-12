@@ -500,3 +500,61 @@ button[value] {
     font-size: 24px;
   }
 }
+
+.track {
+  margin-top: 16px;
+  padding: 12px 18px;
+  border: 1px solid #dedcd4;
+  border-radius: 18px;
+  background: #fcfbf7;
+}
+.track-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+#track-name {
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+#import {
+  flex: none;
+  padding: 10px 15px;
+  color: white;
+  background: #242320;
+  border-radius: 24px;
+}
+#player { margin-top: 10px; }
+#player audio { width: 100%; min-width: 0; }
+#remove { padding: 8px; }
+#track-error { color: #a33617; }
+#timeline {
+  position: relative;
+  height: 52px;
+  margin: 12px 0;
+  background: linear-gradient(to right, #ffd8c9 var(--played, 0%), #f0eee8 0);
+  border-radius: 8px;
+}
+#waveform { z-index: 0; }
+#seek {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  background: transparent;
+}
+#seek::-webkit-slider-thumb {
+  height: 52px;
+  width: 3px;
+  background: #e4451c;
+}
+#seek::-moz-range-thumb {
+  height: 52px;
+  width: 3px;
+  background: #e4451c;
+}
+@media (max-width: 540px) {
+  .track { padding: 10px; }
+  .track-row { gap: 6px; }
+  #import { font-size: 13px; padding: 10px; }
+}
