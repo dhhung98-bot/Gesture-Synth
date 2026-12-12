@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Gesture Synth</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1><span id="logo" aria-hidden="true"></span>Gesture Synth</h1>
+        <div class="tools">
+          <button id="help">
+            <i data-lucide="circle-help"></i>How to play
+          </button>
+          <div class="volume">
+            <button aria-label="Mute" id="mute">
+              <i data-lucide="volume-2"></i>
+            </button>
+            <input type="range" aria-label="Volume" id="volume" value="65" />
+          </div>
+        </div>
+      </header>
+      <section class="stage">
+        <video muted playsinline></video>
+        <canvas id="waves"></canvas>
+        <canvas id="joints"></canvas>
+        <div class="bar">
+          <span id="status" role="status">Camera off</span>
+          <button id="camera">
+            <i data-lucide="video"></i><span>Enable camera</span>
+          </button>
+        </div>
+        <div class="readout" aria-live="polite">
+          <small>Current chord</small>
+          <strong id="chord"></strong>
+          <div id="notes"></div>
+        </div>
+        <div id="lanes"></div>
+      </section>
+      <p id="error" role="alert" hidden></p>
+      <div class="heading">
+        <h2>Chord pads</h2>
+        <label class="key"
+          ><i data-lucide="music-2"></i
+          ><select id="key" aria-label="Musical key"></select
+          ><i data-lucide="chevron-down"></i
+        ></label>
+      </div>
+      <div id="pads"></div>
+      <section class="controls">
+        <div>
+          <label for="patch"><i data-lucide="audio-lines"></i>Sound</label>
+          <div class="dropdown">
+            <select id="patch">
+              <option>Warm pad</option>
+              <option>Glass keys</option>
+              <option>Soft organ</option>
+              <option>Saw strings</option></select
+            ><i data-lucide="chevron-down"></i>
+          </div>
+        </div>
+        <div>
+          <label for="voicing"><i data-lucide="layers"></i>Voicing</label>
+          <div class="dropdown">
+            <select id="voicing">
+              <option>Root position</option>
+              <option>1st inversion</option>
+              <option>2nd inversion</option>
+              <option>3rd inversion</option></select
+            ><i data-lucide="chevron-down"></i>
+          </div>
+        </div>
+        <div>
+          <label for="expression"
+            ><i data-lucide="sliders-horizontal"></i>Expression<output
+              id="percent"
+            ></output
+          ></label>
+          <div class="slider">
+            <input id="expression" type="range" value="72" />
+          </div>
+        </div>
+      </section>
+    </main>
+    <dialog id="guide">
+      <form method="dialog">
+        <button aria-label="Close"><i data-lucide="x"></i></button>
+      </form>
+      <h2>How to play</h2>
+      <h3>Play the pads</h3>
+      Hold a pad or its letter key to play. Release to stop. The display keeps
+      your last chord and lists notes from low to high.
+      <h3>Right hand · Chords</h3>
+      Face your palms toward the camera. Point up with your right index finger
+      and move its tip across the seven zones on the right of the mirrored view.
+      Curl the finger or lower your hand to stop.
+      <h3>Left hand · Voicing &amp; expression</h3>
+      Raise your palm to move through inversions. Spread your thumb and index
+      finger for a louder, brighter sound. Pinch to soften it. Keep both hands
+      in view.
+    </dialog>
+    <dialog id="consent">
+      <h2>Enable camera?</h2>
+      <p>
+        Gesture Synth uses your camera to track both hands. Video stays in your
+        browser. No recording or microphone access.
+      </p>
+      <p>
+        Point your right index finger up to play. Raise your left palm for
+        inversions and pinch to soften the sound.
+      </p>
+      <form method="dialog">
+        <button>Cancel</button><button value="allow">Allow camera</button>
+      </form>
+    </dialog>
+    <script type="module" src="/main.js"></script>
+  </body>
+</html>
