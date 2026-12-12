@@ -558,3 +558,45 @@ button[value] {
   .track-row { gap: 6px; }
   #import { font-size: 13px; padding: 10px; }
 }
+
+#link-form {
+  margin-top: 12px;
+  gap: 10px;
+}
+#song-url {
+  min-width: 0;
+  height: 42px;
+  border: 1px solid #d4d2cb;
+  background: white;
+  border-radius: 12px;
+  cursor: text;
+  padding: 0 12px;
+}
+#link-form button { flex: none; }
+#youtube { text-align: center; }
+#youtube iframe {
+  display: block;
+  width: min(100%, 560px);
+  aspect-ratio: 16 / 9;
+  min-height: 200px;
+  margin: 0 auto 8px;
+  border: 0;
+  border-radius: 12px;
+}
+#youtube a { color: inherit; font-size: 14px; }
+#remove { margin-left: auto; }
+@media (min-width: 960px) {
+  main:has(#youtube:not([hidden])) {
+    display: grid;
+    grid-template-columns: 3fr 2fr;
+    column-gap: 16px;
+  }
+  main:has(#youtube:not([hidden])) > * { grid-column: 1 / -1; }
+  main:has(#youtube:not([hidden])) .stage { grid-column: 1; grid-row: 2; }
+  main:has(#youtube:not([hidden])) .track {
+    grid-column: 2;
+    grid-row: 2;
+    margin-top: 0;
+    align-self: start;
+  }
+}

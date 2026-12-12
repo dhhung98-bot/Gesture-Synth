@@ -6,13 +6,19 @@ const error = document.getElementById("track-error");
 const timeline = document.getElementById("timeline");
 const seek = document.getElementById("seek");
 const canvas = document.getElementById("waveform");
+const youtube = document.getElementById("youtube");
+const link = document.getElementById("song-url");
 let trackUrl;
 
 function clearTrack() {
+  youtube.replaceChildren();
+  youtube.hidden = true;
+  audio.hidden = false;
+  audio.onloadedmetadata = null;
   audio.pause();
   audio.removeAttribute("src");
   audio.load();
-  if (trackUrl) URL.revokeObjectURL(trackUrl);
+  if (trackUrl?.startsWith("blob:")) URL.revokeObjectURL(trackUrl);
   trackUrl = null;
   player.hidden = timeline.hidden = error.hidden = true;
   title.textContent = "Backing track";
@@ -82,12 +88,69 @@ fileInput.onchange = () => {
 };
 audio.onerror = () => {
   if (!audio.error || !trackUrl) return;
+  const remote = trackUrl.startsWith("https:");
   clearTrack();
-  error.textContent = "Couldn’t play that file. Try an MP3 or WAV.";
+  error.textContent = remote
+    ? "This link won’t play. Try a direct audio URL or a YouTube video."
+    : "Couldn’t play that file. Try an MP3 or WAV.";
   error.hidden = false;
 };
 audio.ontimeupdate = audio.onseeked = progress;
 seek.oninput = () => {
   audio.currentTime = Number(seek.value);
   progress();
+};
+
+function parseSong(value) {
+  const url = new URL(value.replace(/^(?=(?:www\.|music\.|m\.)?(?:youtube\.com|youtu\.be)\/)/i, "https://"));
+  if (url.protocol !== "https:" || url.username || url.password) {
+    throw new Error("Use an HTTPS link.");
+  }
+  const host = url.hostname.replace(/^www\./, "");
+  const youtubeHosts = ["youtube.com", "music.youtube.com", "m.youtube.com", "youtube-nocookie.com", "youtu.be"];
+  if (!youtubeHosts.includes(host)) return { audioUrl: url };
+
+  const [, path, item] = url.pathname.split("/");
+  let id;
+  if (host === "youtu.be") id = path;
+  else if (path === "watch") id = url.searchParams.get("v");
+  else if (["shorts", "embed", "live"].includes(path)) id = item;
+  if (!id || !/^[\w-]{11}$/.test(id)) throw new Error("Missing video ID");
+  return { videoId: id };
+}
+
+document.getElementById("link-form").onsubmit = (event) => {
+  event.preventDefault();
+  let song;
+  try {
+    song = parseSong(link.value.trim());
+  } catch {
+    error.textContent = "Enter a YouTube video link or an HTTPS audio link.";
+    error.hidden = false;
+    return;
+  }
+  clearTrack();
+  if (song.videoId) {
+    const frame = document.createElement("iframe");
+    frame.title = "YouTube backing track";
+    frame.referrerPolicy = "strict-origin-when-cross-origin";
+    frame.allow = "encrypted-media; picture-in-picture; fullscreen";
+    frame.src = "https://www.youtube-nocookie.com/embed/" + song.videoId;
+    const fallback = document.createElement("a");
+    fallback.href = "https://www.youtube.com/watch?v=" + song.videoId;
+    fallback.target = "_blank";
+    fallback.rel = "noopener noreferrer";
+    fallback.textContent = "Open on YouTube ↗";
+    youtube.append(frame, fallback);
+    audio.hidden = true;
+    youtube.hidden = false;
+    title.textContent = "YouTube";
+  } else {
+    trackUrl = song.audioUrl.href;
+    title.textContent = song.audioUrl.pathname.split("/").pop() || song.audioUrl.hostname;
+    audio.src = trackUrl;
+  }
+  player.hidden = false;
+  link.value = "";
+  link.blur();
 };

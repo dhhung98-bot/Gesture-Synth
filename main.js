@@ -165,6 +165,7 @@ changeKey();
 dynamics();
 window.addEventListener("keydown", (e) => {
   if (
+    e.target === get("song-url") ||
     e.repeat ||
     e.ctrlKey ||
     e.metaKey ||
