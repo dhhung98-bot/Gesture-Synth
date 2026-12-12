@@ -1,3 +1,4 @@
+import { recognize } from "./gestures.js";
 let modelPromise;
 function loadModel() {
   if (!modelPromise) {
@@ -28,16 +29,7 @@ function loadModel() {
   return modelPromise;
 }
 
-const clamp = (x) => Math.min(1, Math.max(0, x));
-function zone(value, count, previous) {
-  const position = clamp(value) * count;
-  // Keep a small dead band around the current lane to prevent flicker.
-  if (previous !== null && Math.abs(position - previous - 0.5) < 0.59)
-    return previous;
-  return Math.min(count - 1, Math.floor(position));
-}
-
-export function setupCamera({ unlock, chord, shape }) {
+export function setupCamera({ unlock, chord }) {
   const video = document.querySelector("video");
   const canvas = document.querySelector("#joints");
   const ctx = canvas.getContext("2d");
@@ -62,7 +54,9 @@ export function setupCamera({ unlock, chord, shape }) {
   function draw(points, right) {
     const x = (i) => points[i].x * canvas.width;
     const y = (i) => points[i].y * canvas.height;
-    ctx.strokeStyle = ctx.fillStyle = right ? "#ff9977" : "#7cf4ea";
+    ctx.strokeStyle = ctx.fillStyle = right ? "#d479ff" : "#38e3ff";
+    ctx.shadowColor = ctx.strokeStyle;
+    ctx.shadowBlur = 8;
     ctx.lineWidth = 2;
     ctx.beginPath();
     for (const [a, b] of window.HAND_CONNECTIONS) {
@@ -112,56 +106,29 @@ export function setupCamera({ unlock, chord, shape }) {
         video.videoWidth / video.videoHeight,
       );
       stage.classList.add("live");
-      let lastPoint = 0,
-        lane = null,
-        inversion = null,
-        level = null;
+      let candidate = "",
+        changedAt = 0;
       model.onResults((result) => {
         if (session !== token) return;
         canvas.width = canvas.clientWidth;
         canvas.height = canvas.clientHeight;
-        const hands = result.multiHandLandmarks;
-        status.textContent = hands.length
-          ? "Tracking · " +
-            hands.length +
-            " hand" +
-            (hands.length > 1 ? "s" : "")
-          : "Show your hands";
-        const now = performance.now();
-        hands.forEach((points, i) => {
-          const right = result.multiHandedness[i].label === "Right";
-          draw(points, right);
-          const tip = points[8];
-          if (right) {
-            const position = (tip.x - 0.38) / 0.59;
-            if (
-              tip.y < points[6].y &&
-              tip.y < points[5].y &&
-              position >= 0 &&
-              position <= 1
-            ) {
-              lane = zone(position, 7, lane);
-              lastPoint = now;
-              chord(lane);
-            }
-          } else {
-            const distance = (a, b) =>
-              Math.hypot(
-                (points[a].x - points[b].x) * video.videoWidth,
-                (points[a].y - points[b].y) * video.videoHeight,
-              );
-            const openness = clamp(
-              (distance(4, 8) / Math.max(1, distance(5, 17)) - 0.12) / 1.35,
-            );
-            level = level === null ? openness : 0.7 * level + 0.3 * openness;
-            inversion = zone((0.85 - points[9].y) / 0.65, 4, inversion);
-            shape(inversion, Math.round(level * 100));
-          }
+        const pair = { Left: -1, Right: -1 };
+        result.multiHandLandmarks.forEach((points, i) => {
+          const side = result.multiHandedness[i].label;
+          draw(points, side === "Right");
+          pair[side] = recognize(points, video.videoWidth / video.videoHeight);
         });
-        if (now - lastPoint > 150) {
-          lane = null;
-          chord(null);
+        const now = performance.now();
+        const id = pair.Left + "/" + pair.Right;
+        if (candidate !== id) {
+          candidate = id;
+          changedAt = now;
         }
+        const ready = pair.Left >= 0 && pair.Right >= 0;
+        status.textContent = ready
+          ? "Tracking both hands"
+          : "Show both gestures";
+        if (now - changedAt >= 90) chord(ready ? pair : null);
       });
       while (session === token) {
         await model.send({ image: video });
@@ -193,4 +160,5 @@ export function setupCamera({ unlock, chord, shape }) {
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) stop();
   });
+  return stop;
 }

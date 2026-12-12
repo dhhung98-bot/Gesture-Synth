@@ -8,6 +8,7 @@ export function animate(canvas) {
     if (now - last < (playing ? 32 : 65)) return;
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
+    if (!w || !h) return;
     const scale = Math.min(2, devicePixelRatio);
     if (
       canvas.width !== Math.round(w * scale) ||
@@ -22,15 +23,31 @@ export function animate(canvas) {
     const t = now / 1500;
     const gradient = ctx.createLinearGradient(0, 0, w, 0);
     const colors = [
-      "#ff6535",
-      "#ff9867",
-      "#ff707d",
-      "#f988c9",
+      "#00dfff",
+      "#33dfff",
+      "#407aff",
+      "#975cff",
       "#ad89ff",
-      "#779aff",
-      "#64e8ec",
+      "#ce43ff",
+      "#ff68e9",
     ];
     colors.forEach((color, i) => gradient.addColorStop(i / 6, color));
+    if (playing) {
+      ctx.fillStyle = gradient;
+      for (let i = 0; i < 48; i++) {
+        const phase = (i * 0.61 + t * 0.55) % 1;
+        ctx.globalAlpha = 0.85 * Math.sin(phase * Math.PI);
+        ctx.beginPath();
+        ctx.arc(
+          w * ((i * 0.381966) % 1),
+          h * (1 - phase),
+          1 + (i % 3),
+          0,
+          Math.PI * 2,
+        );
+        ctx.fill();
+      }
+    }
     ctx.strokeStyle = gradient;
     ctx.lineWidth = 1;
     for (let band = 0; band < 3; band++) {
@@ -45,7 +62,7 @@ export function animate(canvas) {
             12 * x + band * 1.9 + 0.6 * Math.sin(t + band) + u * 1.6;
           const amplitude = (0.058 + edge * 0.15) * (playing ? 1.22 : 1);
           const y =
-            0.83 -
+            (canvas.id === "hero-art" ? 0.62 : 0.83) -
             edge * 0.24 +
             u * 0.14 +
             amplitude * Math.sin(phase - 2) +

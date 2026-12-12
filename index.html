@@ -7,147 +7,252 @@
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
+    <header>
+      <a class="brand" href="#home"><span id="logo"></span>Gesture Synth</a>
+      <nav>
+        <a href="#home">Home</a><a href="#play">Free Play</a
+        ><a href="#learn">Learn</a> <a href="#library">My Library</a
+        ><a href="#settings">Settings</a>
+      </nav>
+      <button id="help">How to play</button>
+    </header>
     <main>
-      <header>
-        <h1><span id="logo" aria-hidden="true"></span>Gesture Synth</h1>
-        <div class="tools">
-          <button id="help">
-            <i data-lucide="circle-help"></i>How to play
-          </button>
-          <div class="volume">
-            <button aria-label="Mute" id="mute">
-              <i data-lucide="volume-2"></i>
-            </button>
-            <input type="range" aria-label="Volume" id="volume" value="65" />
+      <section id="home">
+        <div class="hero">
+          <canvas id="hero-art"></canvas>
+          <div class="hero-copy">
+            <small>Gesture Synth / Studio</small>
+            <h1>Play music<br />with your <em>hands.</em></h1>
+            <p>Shape chords in midair or follow a song you love.</p>
+            <div class="row">
+              <a class="primary" href="#play">Start playing ↗</a
+              ><a class="button" href="#learn">Learn a song</a>
+            </div>
           </div>
         </div>
-      </header>
-      <section id="lesson" aria-label="Gesture guide" hidden>
-        <div><b id="target"></b><span id="gesture"></span></div>
-        <span id="upcoming"></span>
-        <select id="speed" aria-label="Practice speed">
-          <option value="0.5">0.5×</option>
-          <option value="0.75">0.75×</option>
-          <option value="1" selected>1×</option>
-        </select>
+        <div class="heading">
+          <h2>Try a chord</h2>
+          <a href="#settings">Edit gestures →</a>
+        </div>
+        <div id="examples" class="cards"></div>
+        <div class="heading">
+          <h2>Recently played</h2>
+          <a href="#library">View library →</a>
+        </div>
+        <div id="recent" class="cards"></div>
       </section>
-      <section class="stage">
-        <video muted playsinline></video>
-        <canvas id="waves"></canvas>
-        <canvas id="joints"></canvas>
-        <div class="bar">
-          <span id="status" role="status">Camera off</span>
-          <button id="camera">
-            <i data-lucide="video"></i><span>Enable camera</span>
-          </button>
-        </div>
-        <div class="readout" aria-live="polite">
-          <small>Current chord</small>
-          <strong id="chord"></strong>
-          <div id="notes"></div>
-        </div>
-        <div id="lanes"></div>
-      </section>
-      <p id="error" role="alert" hidden></p>
-      <section class="track" aria-label="Backing track">
-        <div class="track-row">
-          <span id="track-name" role="status">Backing track</span>
-          <input id="track-file" type="file" accept="audio/*" hidden />
-          <button id="import"><i data-lucide="music-2"></i>Import music</button>
-        </div>
-        <form id="link-form">
-          <input id="song-url" type="text" inputmode="url" autocomplete="off"
-            aria-label="YouTube or direct audio link" placeholder="Paste a YouTube or audio link" required />
-          <button value="load">Load song</button>
-        </form>
-        <div id="player" hidden>
-          <div id="youtube" hidden></div>
-          <div id="timeline" hidden>
-            <canvas id="waveform" width="1600" height="96"></canvas>
-            <input id="seek" type="range" aria-label="Seek in song" min="0" step="0.1" value="0" />
-          </div>
-          <div class="track-row">
-            <audio controls preload="metadata" aria-label="Backing track playback"></audio>
-            <button id="remove" aria-label="Remove track"><i data-lucide="x"></i></button>
+      <section id="studio" hidden>
+        <div class="heading">
+          <h2 id="studio-title"></h2>
+          <div class="row">
+            <button id="mute">Mute</button
+            ><input id="volume" aria-label="Volume" type="range" value="65" />
           </div>
         </div>
-        <p id="analysis" role="status" hidden></p>
-        <p id="track-error" role="alert" hidden></p>
-      </section>
-      <div class="heading">
-        <h2>Chord pads</h2>
-        <label class="key"
-          ><i data-lucide="music-2"></i
-          ><select id="key" aria-label="Musical key"></select
-          ><i data-lucide="chevron-down"></i
-        ></label>
-      </div>
-      <div id="pads"></div>
-      <section class="controls">
-        <div>
-          <label for="patch"><i data-lucide="audio-lines"></i>Sound</label>
-          <div class="dropdown">
-            <select id="patch">
-              <option>Warm pad</option>
-              <option>Glass keys</option>
-              <option>Soft organ</option>
-              <option>Saw strings</option></select
-            ><i data-lucide="chevron-down"></i>
+        <div id="practice" hidden>
+          <div class="row">
+            <select id="level" aria-label="Difficulty">
+              <option>Beginner</option>
+              <option>Intermediate</option>
+              <option>Advanced</option>
+            </select>
+            <select id="mode" aria-label="Practice mode">
+              <option>Wait for me</option>
+              <option>Keep playing</option>
+              <option>Retry mistakes</option>
+            </select>
+            <select id="speed" aria-label="Practice speed">
+              <option value="0.5">0.5×</option>
+              <option value="0.75">0.75×</option>
+              <option value="1" selected>1×</option>
+            </select>
+            <span id="score"></span><b id="rating"></b>
+          </div>
+          <p id="level-help"></p>
+          <div id="lesson" hidden>
+            <div>
+              <small>Now</small><b id="target"></b>
+              <div id="gesture"></div>
+            </div>
+            <div><small>Next</small><span id="upcoming"></span></div>
           </div>
         </div>
-        <div>
-          <label for="voicing"><i data-lucide="layers"></i>Voicing</label>
-          <div class="dropdown">
-            <select id="voicing">
+        <div id="workspace">
+          <section class="stage">
+            <video muted playsinline></video><canvas id="waves"></canvas
+            ><canvas id="joints"></canvas>
+            <div class="bar">
+              <span id="status">Camera off</span
+              ><button id="camera"><span>Enable camera</span></button>
+            </div>
+            <div class="readout">
+              <small id="sound-state">Ready</small><strong id="chord">C</strong>
+              <div id="notes"></div>
+            </div>
+            <div class="hands">
+              <span id="left"></span><span id="right"></span>
+            </div>
+          </section>
+          <section class="track" aria-label="Backing track">
+            <div class="track-row">
+              <span id="track-name" role="status">Backing track</span>
+              <input id="track-file" type="file" accept="audio/*" hidden />
+              <button id="import">
+                <i data-lucide="music-2"></i>Import music
+              </button>
+            </div>
+            <form id="link-form">
+              <input
+                id="song-url"
+                type="text"
+                inputmode="url"
+                autocomplete="off"
+                aria-label="YouTube or direct audio link"
+                placeholder="Paste a YouTube or audio link"
+                required
+              />
+              <button value="load">Load song</button>
+            </form>
+            <div id="player" hidden>
+              <div id="youtube" hidden></div>
+              <div id="timeline" hidden>
+                <canvas id="waveform" width="1600" height="96"></canvas>
+                <input
+                  id="seek"
+                  type="range"
+                  aria-label="Seek in song"
+                  min="0"
+                  step="0.1"
+                  value="0"
+                />
+              </div>
+              <div class="track-row">
+                <audio
+                  controls
+                  preload="metadata"
+                  aria-label="Backing track playback"
+                ></audio>
+                <button id="remove" aria-label="Remove track">
+                  <i data-lucide="x"></i>
+                </button>
+              </div>
+            </div>
+            <p id="analysis" role="status" hidden></p>
+            <p id="track-error" role="alert" hidden></p>
+          </section>
+        </div>
+        <p id="error" role="alert" hidden></p>
+        <div id="chart" hidden>
+          <div class="heading">
+            <h3>Chord timeline</h3>
+            <button id="edit">Edit current chord</button>
+          </div>
+          <div id="segments"></div>
+          <form id="editor" hidden>
+            <select id="edit-root" aria-label="Root"></select
+            ><select id="edit-type" aria-label="Chord type"></select
+            ><button>Apply to section</button
+            ><button type="button" id="cancel">Cancel</button>
+          </form>
+        </div>
+        <div class="heading">
+          <h3>Chord type · Left hand</h3>
+          <span>Choose one, then play a root</span>
+        </div>
+        <div class="pads" id="qualities"></div>
+        <div class="heading">
+          <h3>Root · Right hand</h3>
+          <span id="transposition"></span>
+        </div>
+        <div class="pads" id="pads"></div>
+        <div id="controls" class="row">
+          <label>Instrument<select id="patch"></select></label>
+          <label
+            >Voicing<select id="voicing">
               <option>Root position</option>
               <option>1st inversion</option>
               <option>2nd inversion</option>
-              <option>3rd inversion</option></select
-            ><i data-lucide="chevron-down"></i>
-          </div>
-        </div>
-        <div>
-          <label for="expression"
-            ><i data-lucide="sliders-horizontal"></i>Expression<output
-              id="percent"
-            ></output
-          ></label>
-          <div class="slider">
-            <input id="expression" type="range" value="72" />
-          </div>
+              <option>3rd inversion</option>
+            </select></label
+          >
+          <label
+            >Expression<input id="expression" type="range" value="72"
+          /></label>
+          <button id="suggest" hidden></button>
         </div>
       </section>
+      <section id="library" hidden>
+        <div class="heading">
+          <h2>My Library</h2>
+          <a class="primary" href="#learn">Add music +</a>
+        </div>
+        <div class="row">
+          <input
+            id="search"
+            placeholder="Search songs"
+            aria-label="Search songs"
+          /><select id="filter" aria-label="Filter songs"></select>
+        </div>
+        <p>Saved in this browser on this device.</p>
+        <div id="songs" class="cards"></div>
+      </section>
+      <section id="settings" hidden>
+        <div class="heading">
+          <h2>Settings</h2>
+          <button id="defaults">Restore gestures</button>
+        </div>
+        <div id="sound-settings"></div>
+        <h3>Gesture mapping</h3>
+        <p>
+          Changing an assignment swaps the two gestures. Make a fist with either
+          hand to stop.
+        </p>
+        <div id="mapping"></div>
+      </section>
+      <p id="storage-error" role="alert" hidden></p>
     </main>
     <dialog id="guide">
-      <form method="dialog">
-        <button aria-label="Close"><i data-lucide="x"></i></button>
-      </form>
+      <form method="dialog"><button>Close</button></form>
       <h2>How to play</h2>
-      <h3>Play along with a song</h3>
-      Paste a YouTube video or direct audio link and select Load song, or
-      import a file from your device. Press play and use the pads or
-      gestures over the music. For local songs, tap the waveform to seek. Your file
-      stays on your device and clears when you reload.
-      <h3>Play the pads</h3>
-      Hold a pad or its letter key to play. Release to stop. The display keeps
-      your last chord and lists notes from low to high.
-      <h3>Learn a YouTube song</h3>
-      Load a video, choose Learn song, then share the Gesture Synth tab with
-      tab audio on. Listen through the part you want to learn. Replay lesson
-      stops sharing and shows the saved cues in time with the video.
-      <h3>Follow the song</h3>
-      Import a song and wait for the chord guide. Press play, then point your
-      right index finger up in the glowing lane. Count from left to right.
-      Hold until the cue changes and curl your finger to rest. Slow down to
-      0.5× to practise. The guide estimates a simplified accompaniment.
-      <h3>Right hand · Chords</h3>
-      Face your palms toward the camera. Point up with your right index finger
-      and move its tip across the seven zones on the right of the mirrored view.
-      Curl the finger or lower your hand to stop.
-      <h3>Left hand · Voicing &amp; expression</h3>
-      Raise your palm to move through inversions. Spread your thumb and index
-      finger for a louder, brighter sound. Pinch to soften it. Keep both hands
-      in view.
+      <h3>Make a chord</h3>
+      <p>
+        Face both palms toward the camera. Your right hand chooses the root,
+        your left chooses the chord type. Hold to sustain. Close either fist to
+        stop. For Four, tuck your thumb in. For ILY, extend thumb, index and
+        little finger.
+      </p>
+      <h3>Without a camera</h3>
+      <p>
+        Choose a chord type with 1–7 and hold A S D F G H J to play a root. You
+        can also use the pads.
+      </p>
+      <h3>Practise a song</h3>
+      <p>
+        Import audio or load a link. For YouTube, choose Learn song and share
+        this tab with audio. Play through the section once, then use Replay
+        lesson. During analysis, let the song play on its own.
+      </p>
+      <p>
+        Follow the two hand cues. Wait pauses until you match. Retry rewinds on
+        a miss. Select a timeline chord to jump to it and edit the estimated
+        harmony.
+      </p>
+      <p>
+        Instrument samples from
+        <a
+          href="https://github.com/gleitz/midi-js-soundfonts"
+          target="_blank"
+          rel="noopener"
+          >FluidR3 GM · MIDI.js Soundfonts</a
+        >
+        by Frank Wen,
+        <a
+          href="https://creativecommons.org/licenses/by/3.0/us/"
+          target="_blank"
+          rel="noopener"
+          >CC BY 3.0</a
+        >. Synthesized tones play while samples load.
+      </p>
     </dialog>
     <dialog id="consent">
       <h2>Enable camera?</h2>
@@ -156,8 +261,8 @@
         browser. No recording or microphone access.
       </p>
       <p>
-        Point your right index finger up to play. Raise your left palm for
-        inversions and pinch to soften the sound.
+        Show the root with your right hand and the chord type with your left.
+        Make a fist to stop.
       </p>
       <form method="dialog">
         <button>Cancel</button><button value="allow">Allow camera</button>

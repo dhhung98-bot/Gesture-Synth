@@ -1,4 +1,5 @@
-import { profilesFor, classify, step } from "./harmony.js";
+import { active, save } from "./library.js";
+import { profilesFor, classify, step, tempo } from "./harmony.js";
 import { message, videoGuide } from "./lesson.js";
 
 let api;
@@ -24,7 +25,7 @@ function loadApi() {
 function stopListening(state) {
   const stream = state.stream;
   state.stream = null;
-  stream?.getTracks().forEach(track => track.stop());
+  stream?.getTracks().forEach((track) => track.stop());
   state.context?.close();
   state.context = null;
   state.analyser = null;
@@ -33,10 +34,16 @@ function stopListening(state) {
 }
 
 function finish(state) {
+  if (state.stream && state.result?.score && active) {
+    active.result = state.result;
+    save();
+  }
   stopListening(state);
-  message(state.result?.score
-    ? "Ready · Replay the learned section and point at the highlighted lane."
-    : "No clear chords yet. Play the video with tab audio enabled and try again.");
+  message(
+    state.result?.score
+      ? "Ready · Replay the learned section and match the two hand cues."
+      : "No clear chords yet. Play the video with tab audio enabled and try again.",
+  );
 }
 
 export function removeVideo() {
@@ -49,6 +56,7 @@ export function removeVideo() {
 }
 
 function follow(state) {
+  if (location.hash !== "#learn") return;
   const player = state.player;
   if (!state.analyser && !state.result) return;
   const playing = player.getPlayerState() === 1;
@@ -59,21 +67,45 @@ function follow(state) {
     if (state.last !== index && time >= step) {
       state.last = index;
       state.analyser.getFloatTimeDomainData(state.samples);
-      const [profile] = profilesFor(state.samples.subarray(state.samples.length - state.windowSize), state.context.sampleRate);
+      const [profile] = profilesFor(
+        state.samples.subarray(state.samples.length - state.windowSize),
+        state.context.sampleRate,
+      );
       state.profiles[index - 1] = profile;
       state.result = classify(state.profiles);
+      if (state.energy.length < 6000) {
+        const size = Math.round(state.context.sampleRate / 100);
+        for (
+          let i = Math.max(0, state.samples.length - state.windowSize);
+          i + size <= state.samples.length;
+          i += size
+        ) {
+          let energy = 0;
+          for (let j = i; j < i + size; j++) energy += state.samples[j] ** 2;
+          state.energy.push(Math.sqrt(energy));
+        }
+      }
+      state.result.bpm = tempo(state.energy, 100);
       if (state.result.score) {
         state.replay.hidden = false;
-        message("Learning · Follow the highlighted lane, or replay for timed cues.");
+        message("Learning · Follow both hands, or replay for timed cues.");
       } else if (index > 8) {
-        message("No chords detected yet. Check the video volume and shared tab.");
+        message(
+          "No chords detected yet. Check the video volume and shared tab.",
+        );
       }
     }
   }
   if (state.result?.score) {
     // Live cues use the last complete window. Replay uses the video clock directly.
     const cueTime = state.analyser ? Math.max(0, time - step) : time;
-    videoGuide(player, state.result, cueTime, player.getPlayerState() === 0);
+    videoGuide(
+      player,
+      state.result,
+      cueTime,
+      player.getPlayerState() === 0,
+      !!state.analyser,
+    );
   }
 }
 
@@ -88,13 +120,16 @@ async function listen(state) {
       video: { displaySurface: "browser" },
       audio: { suppressLocalAudioPlayback: false },
     });
-    if (state !== session) {
-      stream.getTracks().forEach(track => track.stop());
+    if (state !== session || location.hash !== "#learn") {
+      stream.getTracks().forEach((track) => track.stop());
       return;
     }
     state.stream = stream;
     const video = stream.getVideoTracks()[0];
-    if (!stream.getAudioTracks().length || video?.getSettings().displaySurface !== "browser") {
+    if (
+      !stream.getAudioTracks().length ||
+      video?.getSettings().displaySurface !== "browser"
+    ) {
       stopListening(state);
       message("Choose the Gesture Synth tab and turn on Share tab audio.");
       return;
@@ -112,20 +147,31 @@ async function listen(state) {
     if (state.stream !== stream) return;
     const analyser = context.createAnalyser();
     state.windowSize = Math.round(context.sampleRate * step);
-    analyser.fftSize = Math.min(32768, 2 ** Math.ceil(Math.log2(state.windowSize)));
+    analyser.fftSize = Math.min(
+      32768,
+      2 ** Math.ceil(Math.log2(state.windowSize)),
+    );
     context.createMediaStreamSource(stream).connect(analyser);
     state.samples = new Float32Array(analyser.fftSize);
+    state.profiles = [];
+    state.result = null;
+    state.replay.hidden = true;
+    state.energy = [];
     state.analyser = analyser;
     state.last = -1;
     state.learn.textContent = "Stop listening";
     state.player.setPlaybackRate(1);
     document.getElementById("speed").value = "1";
     state.player.playVideo();
-    message("Listening locally · Press Play on YouTube if the video is paused.");
+    message(
+      "Listening locally · Press Play on YouTube if the video is paused.",
+    );
   } catch {
     if (state !== session) return;
     stopListening(state);
-    message("Sharing stopped. To learn, choose this tab and enable Share tab audio.");
+    message(
+      "Sharing stopped. To learn, choose this tab and enable Share tab audio.",
+    );
   } finally {
     state.learn.disabled = false;
   }
@@ -142,17 +188,21 @@ export async function mountVideo(frame, container) {
   replay.hidden = true;
   controls.append(learn, replay);
   container.prepend(controls);
-  const state = { learn, replay, profiles: [] };
+  const state = { learn, replay, profiles: [], result: active?.result };
+  replay.hidden = !state.result?.score;
+  replay.disabled = true;
   session = state;
-  if (!navigator.mediaDevices?.getDisplayMedia) {
+  if (!navigator.mediaDevices?.getDisplayMedia && !state.result) {
     message("For lessons, use desktop Chrome or Edge with tab audio sharing.");
     return;
   }
-  message("Choose Learn song, then share this Gesture Synth tab with tab audio. Audio is analysed locally.");
+  message(
+    "Choose Learn song, then share this Gesture Synth tab with tab audio. Audio is analysed locally.",
+  );
   learn.onclick = () => listen(state);
   replay.onclick = () => {
     finish(state);
-    const start = state.profiles.findIndex(profile => profile !== undefined);
+    const start = state.result.lanes.findIndex((lane) => lane != null);
     state.player.seekTo(Math.max(0, start * step), true);
     state.player.playVideo();
   };
@@ -163,7 +213,14 @@ export async function mountVideo(frame, container) {
       events: {
         onReady() {
           if (state !== session) return;
-          learn.disabled = false;
+          replay.disabled = false;
+          learn.disabled = !navigator.mediaDevices?.getDisplayMedia;
+          const title = state.player.getVideoData()?.title;
+          if (title && active) {
+            active.title = title;
+            document.getElementById("track-name").textContent = title;
+            save();
+          }
           state.timer = setInterval(() => follow(state), 100);
         },
         onStateChange(event) {
@@ -173,11 +230,19 @@ export async function mountVideo(frame, container) {
         onError() {
           if (state !== session) return;
           stopListening(state);
-          message("This video cannot play here. Try another YouTube video or import audio.");
+          message(
+            "This video cannot play here. Try another YouTube video or import audio.",
+          );
         },
       },
     });
   } catch {
-    if (state === session) message("YouTube controls unavailable. Reload or import an audio file.");
+    if (state === session)
+      message("YouTube controls unavailable. Reload or import an audio file.");
   }
+}
+
+export function pauseVideo() {
+  if (session?.stream) finish(session);
+  session?.player?.pauseVideo?.();
 }

@@ -1,198 +1,241 @@
 import "@fontsource-variable/dm-sans";
-import {
-  createIcons,
-  CircleHelp,
-  Volume2,
-  VolumeX,
-  Video,
-  Music2,
-  ChevronDown,
-  AudioLines,
-  Layers,
-  SlidersHorizontal,
-  X,
-} from "lucide";
+import { createIcons, Music2, X } from "lucide";
 import "./track.js";
-import { played } from "./lesson.js";
-import { degrees } from "./harmony.js";
-import * as synth from "./synth";
-import { animate } from "./waves";
-import { setupCamera } from "./tracking";
+import * as synth from "./synth.js";
+import { animate } from "./waves.js";
+import { setupCamera } from "./tracking.js";
+import { natural, names, types, intervals, chordName } from "./gestures.js";
+import { prefs, pose, mapping, persist } from "./preferences.js";
+import { played, shift, pausePractice, refreshGuide } from "./lesson.js";
+import { renderLibrary } from "./library.js";
+import { pauseVideo } from "./video-guide.js";
 
 const get = (id) => document.getElementById(id);
-const icons = {
-  CircleHelp,
-  Volume2,
-  VolumeX,
-  Video,
-  Music2,
-  ChevronDown,
-  AudioLines,
-  Layers,
-  SlidersHorizontal,
-  X,
-};
-createIcons({ icons });
+createIcons({ icons: { Music2, X } });
 get("logo").innerHTML = [14, 27, 37, 21, 30, 13]
-  .map((h) => '<b style="height:' + h + 'px"></b>')
+  .map((h) => '<i style="height:' + h + 'px"></i>')
   .join("");
 get("help").onclick = () => get("guide").showModal();
 animate(get("waves"));
-
+animate(get("hero-art"));
 const letters = "ASDFGHJ";
-const colors = [
-  "#ff926f",
-  "#ffb874",
-  "#f5d982",
-  "#b8db9b",
-  "#91d9ce",
-  "#a7c5f7",
-  "#ceb3f4",
-];
-const roots = ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"];
-
-const qualities = ["maj7", "m7", "m7", "maj7", "7", "m7", "ø7"];
-const key = get("key");
-const voicing = get("voicing");
-const expression = get("expression");
-const volume = get("volume");
-const patch = get("patch");
-let selected = 0;
-let source = null;
-let scale;
-roots.forEach((root) => key.add(new Option(root + " major")));
-const pads = Array.from(letters, (letter, index) => {
-  const pad = document.createElement("button");
-  pad.className = "pad";
-  pad.style.setProperty("--pad", colors[index]);
-  pad.innerHTML = "<span></span><kbd>" + letter + "</kbd>";
-  pad.onpointerdown = (e) => {
-    if (e.button !== 0) return;
-    pad.setPointerCapture(e.pointerId);
-    trigger(index, e.pointerId);
-  };
-  pad.onlostpointercapture = (e) => stop(e.pointerId);
-  pad.oncontextmenu = (e) => e.preventDefault();
-  pad.onclick = (e) => {
-    if (e.detail === 0) {
-      const token = Symbol();
-      trigger(index, token);
-      setTimeout(() => stop(token), 700);
-    }
-  };
-  get("pads").append(pad);
-  get("lanes").append(document.createElement("span"));
-  return pad;
-});
-
-function changeKey() {
-  const tonic = key.selectedIndex;
-  const naturals = "CDEFGAB";
-  scale = degrees.map((offset, i) => {
-    const letter = naturals[(naturals.indexOf(roots[tonic][0]) + i) % 7];
-    const difference = (tonic + offset - roots.indexOf(letter) + 12) % 12;
-    return letter + (difference === 11 ? "♭" : difference === 1 ? "♯" : "");
-  });
-  pads.forEach((pad, i) => {
-    pad.firstChild.textContent = scale[i] + qualities[i];
-    get("lanes").children[i].textContent = (i + 1) + " · " + scale[i];
-  });
-  render();
+let root = 0,
+  quality = 0,
+  owner = null,
+  lastVolume = 65;
+const volume = get("volume"),
+  patch = get("patch"),
+  expression = get("expression");
+for (const name of Object.keys(synth.patches)) patch.add(new Option(name));
+function dynamics() {
+  synth.shape(+volume.value / 100, +expression.value / 100);
+  document.querySelector("audio").muted = volume.value === "0";
+  get("mute").textContent = volume.value === "0" ? "Unmute" : "Mute";
 }
 function render() {
-  played(source === null ? null : selected);
-  const inversion = voicing.selectedIndex;
-  const order = [0, 2, 4, 6]
-    .map((step, i) => selected + step + (i < inversion ? 7 : 0))
-    .sort((a, b) => a - b);
-  get("chord").textContent = scale[selected] + qualities[selected];
-  get("notes").innerHTML = order
-    .map((n) => "<span>" + scale[n % 7] + "</span>")
-    .join("");
-  pads.forEach((pad, i) => {
-    const active = source !== null && selected === i;
-    pad.classList.toggle("active", active);
-    get("lanes").children[i].classList.toggle("active", active);
-  });
-  get("waves").classList.toggle("playing", source !== null);
-  if (source !== null) {
-    const base = 48 + key.selectedIndex - (key.selectedIndex > 6 ? 12 : 0);
-    synth.play(
-      order.map((n) => base + degrees[n % 7] + 12 * Math.floor(n / 7)),
-      patch.selectedIndex,
+  const offset = location.hash === "#learn" ? shift : 0;
+  const notes = intervals[quality].map(
+    (n) => 48 + natural[root] + n + (offset > 6 ? offset - 12 : offset),
+  );
+  const melodyNote = notes[0] + 12;
+  const inversion = get("voicing").selectedIndex;
+  for (let i = 0; i < inversion; i++) notes.push(notes.shift() + 12);
+  get("chord").textContent = chordName(root, quality, offset);
+  get("notes").textContent = notes.map((n) => names[n % 12]).join("   ·   ");
+  get("sound-state").textContent = owner === null ? "Ready" : "Playing";
+  get("left").textContent =
+    "L  " + pose("Left", quality) + " · " + types[quality];
+  get("right").textContent =
+    "R  " + pose("Right", root) + " · " + names[natural[root]];
+  get("waves").classList.toggle("playing", owner !== null);
+  get("hero-art").classList.toggle("playing", owner !== null);
+  for (let i = 0; i < 7; i++) {
+    get("qualities").children[i].classList.toggle("active", i === quality);
+    get("pads").children[i].classList.toggle(
+      "active",
+      owner !== null && i === root,
     );
   }
+  if (owner !== null) {
+    const melody =
+      location.hash === "#learn" && get("level").selectedIndex === 1;
+    synth.play(melody ? [melodyNote] : notes, patch.value);
+    if (melody) {
+      get("chord").textContent = names[(natural[root] + offset) % 12];
+      get("notes").textContent = "Melody";
+    }
+  }
+  played(owner === null ? null : { root, quality });
 }
-function trigger(index, owner) {
-  if (source === owner && selected === index) return;
+function play(index, type, source) {
+  if (owner === source && root === index && quality === type) return;
   synth.unlock();
   dynamics();
-  source = owner;
-  selected = index;
+  owner = source;
+  root = index;
+  quality = type;
   render();
 }
-function stop(owner) {
-  if (source !== owner) return;
-  source = null;
+function stop(source) {
+  if (owner === null || owner !== source) return;
+  owner = null;
   synth.release();
   render();
 }
-let previousVolume = 65;
-function dynamics() {
-  for (const input of [volume, expression])
-    input.style.setProperty("--fill", input.value + "%");
-  get("percent").textContent = expression.value + "%";
-  synth.shape(volume.value / 100, expression.value / 100);
+function bindPad(button, index, type) {
+  const press = (source) => play(index, type ?? quality, source);
+  button.onpointerdown = (e) => {
+    if (e.button !== 0) return;
+    button.setPointerCapture(e.pointerId);
+    press(e.pointerId);
+  };
+  button.onlostpointercapture = (e) => stop(e.pointerId);
+  button.onclick = (e) => {
+    if (e.detail === 0) {
+      const token = Symbol();
+      press(token);
+      setTimeout(() => stop(token), 650);
+    }
+  };
 }
-function updateVolume() {
-  const muted = volume.value === "0";
-  document.querySelector("audio").muted = muted;
-  get("mute").setAttribute("aria-label", muted ? "Unmute" : "Mute");
-  get("mute").innerHTML =
-    '<i data-lucide="' + (muted ? "volume-x" : "volume-2") + '"></i>';
-  createIcons({ icons });
-  dynamics();
+function makePads() {
+  get("qualities").replaceChildren();
+  get("pads").replaceChildren();
+  types.forEach((type, i) => {
+    const button = document.createElement("button");
+    button.innerHTML =
+      "<kbd>" +
+      (i + 1) +
+      "</kbd><b>" +
+      type +
+      "</b><span>" +
+      pose("Left", i) +
+      "</span>";
+    button.onclick = () => {
+      quality = i;
+      render();
+    };
+    get("qualities").append(button);
+    const pad = document.createElement("button");
+    pad.innerHTML =
+      "<kbd>" +
+      letters[i] +
+      "</kbd><b>" +
+      names[natural[i]] +
+      "</b><span>" +
+      pose("Right", i) +
+      "</span>";
+    bindPad(pad, i);
+    get("pads").append(pad);
+  });
+  get("examples").replaceChildren();
+  for (const [index, type] of [
+    [0, 0],
+    [5, 1],
+    [4, 2],
+  ]) {
+    const button = document.createElement("button");
+    button.innerHTML =
+      "<b>" +
+      chordName(index, type) +
+      "</b><span>L · " +
+      pose("Left", type) +
+      "<br>R · " +
+      pose("Right", index) +
+      "</span>";
+    bindPad(button, index, type);
+    get("examples").append(button);
+  }
+}
+for (const id of [
+  "patch",
+  "voicing",
+  "expression",
+  "volume",
+  "mode",
+  "level",
+]) {
+  const input = get(id);
+  if (prefs[id] !== undefined) input.value = prefs[id];
+  input.addEventListener("input", () => {
+    if (id === "patch") synth.prepare(patch.value);
+    prefs[id] = input.value;
+    persist();
+    dynamics();
+    if (id === "patch" || id === "voicing") render();
+  });
 }
 get("mute").onclick = () => {
   if (+volume.value) {
-    previousVolume = volume.value;
+    lastVolume = volume.value;
     volume.value = 0;
-  } else volume.value = previousVolume;
-  updateVolume();
+  } else volume.value = lastVolume;
+  dynamics();
 };
-volume.oninput = updateVolume;
-expression.oninput = dynamics;
-voicing.onchange = patch.onchange = render;
-key.onchange = changeKey;
-changeKey();
-dynamics();
 window.addEventListener("keydown", (e) => {
   if (
-    e.target === get("song-url") ||
     e.repeat ||
     e.ctrlKey ||
     e.metaKey ||
     e.altKey ||
-    document.querySelector("dialog[open]")
+    e.target.matches("input,select,textarea") ||
+    document.querySelector("dialog[open]") ||
+    get("studio").hidden
   )
     return;
-  if (e.code.startsWith("Key") && letters.includes(e.code.slice(3)))
-    trigger(letters.indexOf(e.code.slice(3)), e.code);
+  if (/^[1-7]$/.test(e.key)) {
+    quality = Number(e.key) - 1;
+    render();
+  }
+  const index = letters.indexOf(e.code.slice(3));
+  if (e.code.startsWith("Key") && index >= 0) play(index, quality, e.code);
 });
 window.addEventListener("keyup", (e) => stop(e.code));
-window.addEventListener("blur", () => stop(source));
-setupCamera({
+window.addEventListener("blur", () => stop(owner));
+const stopCamera = setupCamera({
   unlock: synth.unlock,
-  chord(index) {
-    if (index === null) stop("camera");
-    else if (source === null || source === "camera") trigger(index, "camera");
-  },
-  shape(inversion, level) {
-    expression.value = level;
-    dynamics();
-    if (inversion !== voicing.selectedIndex) {
-      voicing.selectedIndex = inversion;
-      render();
-    }
+  chord(pair) {
+    if (!pair) stop("camera");
+    else if (owner === null || owner === "camera")
+      play(prefs.Right[pair.Right], prefs.Left[pair.Left], "camera");
   },
 });
+document.addEventListener("transpose", render);
+function navigate() {
+  const route = location.hash.slice(1) || "home";
+  const page = ["play", "learn", "library", "settings"].includes(route)
+    ? route
+    : "home";
+  stop(owner);
+  if (page !== "learn") {
+    pausePractice();
+    pauseVideo();
+  }
+  for (const id of ["home", "library", "settings"])
+    get(id).hidden = page !== id;
+  get("studio").hidden = !["play", "learn"].includes(page);
+  if (get("studio").hidden) stopCamera();
+  get("studio-title").textContent =
+    page === "learn" ? "Learn a song" : "Free Play";
+  document.querySelector(".track").hidden = get("practice").hidden =
+    page !== "learn";
+  get("workspace").classList.toggle("learning", page === "learn");
+  get("chart").hidden = true;
+  document
+    .querySelectorAll("nav a")
+    .forEach((a) => a.classList.toggle("selected", a.hash === "#" + page));
+  get(page === "settings" ? "sound-settings" : "studio").append(
+    get("controls"),
+  );
+  get("suggest").hidden = page !== "learn" || !get("suggest").textContent;
+  makePads();
+  mapping();
+  renderLibrary();
+  render();
+  refreshGuide();
+  window.scrollTo(0, 0);
+}
+window.addEventListener("hashchange", navigate);
+synth.prepare(patch.value);
+dynamics();
+navigate();

@@ -1,5 +1,6 @@
+import { active, remember, detach } from "./library.js";
 import { mountVideo, removeVideo } from "./video-guide.js";
-import { message, resetLesson, teach } from "./lesson.js";
+import { message, resetLesson, teach, restore } from "./lesson.js";
 const audio = document.querySelector("audio");
 const fileInput = document.getElementById("track-file");
 const title = document.getElementById("track-name");
@@ -14,6 +15,7 @@ let trackUrl, request;
 
 function clearTrack() {
   request?.abort();
+  detach();
   removeVideo();
   resetLesson();
   youtube.replaceChildren();
@@ -36,11 +38,18 @@ function drawWaveform(buffer) {
   context.clearRect(0, 0, width, height);
   context.fillStyle = "#242320";
   const stride = 6;
-  const block = samples.length * stride / width;
+  const block = (samples.length * stride) / width;
   for (let x = 0; x < width; x += stride) {
-    const end = Math.min(samples.length, Math.floor((x + stride) * samples.length / width));
+    const end = Math.min(
+      samples.length,
+      Math.floor(((x + stride) * samples.length) / width),
+    );
     let peak = 0;
-    for (let i = Math.floor(x * samples.length / width); i < end; i += Math.max(1, Math.floor(block / 4000))) {
+    for (
+      let i = Math.floor((x * samples.length) / width);
+      i < end;
+      i += Math.max(1, Math.floor(block / 4000))
+    ) {
       peak = Math.max(peak, Math.abs(samples[i]));
     }
     const size = Math.max(3, Math.sqrt(peak) * height);
@@ -52,8 +61,14 @@ function progress() {
   if (!Number.isFinite(audio.duration) || !audio.duration) return;
   seek.max = audio.duration;
   seek.value = audio.currentTime;
-  seek.setAttribute("aria-valuetext", Math.floor(audio.currentTime) + " seconds");
-  timeline.style.setProperty("--played", (100 * audio.currentTime / audio.duration) + "%");
+  seek.setAttribute(
+    "aria-valuetext",
+    Math.floor(audio.currentTime) + " seconds",
+  );
+  timeline.style.setProperty(
+    "--played",
+    (100 * audio.currentTime) / audio.duration + "%",
+  );
 }
 
 async function analyze(file, url, signal) {
@@ -79,7 +94,15 @@ fileInput.onchange = () => {
   const file = fileInput.files[0];
   if (!file) return;
   fileInput.value = "";
+  loadFile(file);
+};
+function loadFile(file) {
   clearTrack();
+  remember(
+    "file:" + file.name + ":" + file.size + ":" + file.lastModified,
+    file.name,
+    file,
+  );
   trackUrl = URL.createObjectURL(file);
   audio.src = trackUrl;
   title.textContent = file.name;
@@ -89,9 +112,10 @@ fileInput.onchange = () => {
     progress();
     if (file.size <= 100 * 1024 * 1024 && audio.duration <= 3600) {
       analyze(file, trackUrl);
-    } else message("For gesture guidance, import a song under 100 MB and one hour.");
+    } else
+      message("For gesture guidance, import a song under 100 MB and one hour.");
   };
-};
+}
 audio.onerror = () => {
   if (!audio.error || !trackUrl) return;
   const remote = trackUrl.startsWith("https:");
@@ -108,12 +132,23 @@ seek.oninput = () => {
 };
 
 function parseSong(value) {
-  const url = new URL(value.replace(/^(?=(?:www\.|music\.|m\.)?(?:youtube\.com|youtu\.be)\/)/i, "https://"));
+  const url = new URL(
+    value.replace(
+      /^(?=(?:www\.|music\.|m\.)?(?:youtube\.com|youtu\.be)\/)/i,
+      "https://",
+    ),
+  );
   if (url.protocol !== "https:" || url.username || url.password) {
     throw new Error("Use an HTTPS link.");
   }
   const host = url.hostname.replace(/^www\./, "");
-  const youtubeHosts = ["youtube.com", "music.youtube.com", "m.youtube.com", "youtube-nocookie.com", "youtu.be"];
+  const youtubeHosts = [
+    "youtube.com",
+    "music.youtube.com",
+    "m.youtube.com",
+    "youtube-nocookie.com",
+    "youtu.be",
+  ];
   if (!youtubeHosts.includes(host)) return { audioUrl: url };
 
   const [, path, item] = url.pathname.split("/");
@@ -137,14 +172,18 @@ document.getElementById("link-form").onsubmit = (event) => {
   }
   clearTrack();
   if (song.videoId) {
+    const saved = remember("yt:" + song.videoId, "YouTube · " + song.videoId);
     const frame = document.createElement("iframe");
     frame.title = "YouTube backing track";
     frame.referrerPolicy = "strict-origin-when-cross-origin";
     frame.allow = "encrypted-media; picture-in-picture; fullscreen";
     frame.id = "song-video";
     frame.allow += "; autoplay";
-    frame.src = "https://www.youtube-nocookie.com/embed/" + song.videoId
-      + "?enablejsapi=1&playsinline=1&origin=" + encodeURIComponent(location.origin);
+    frame.src =
+      "https://www.youtube-nocookie.com/embed/" +
+      song.videoId +
+      "?enablejsapi=1&playsinline=1&origin=" +
+      encodeURIComponent(location.origin);
     const fallback = document.createElement("a");
     fallback.href = "https://www.youtube.com/watch?v=" + song.videoId;
     fallback.target = "_blank";
@@ -153,14 +192,17 @@ document.getElementById("link-form").onsubmit = (event) => {
     youtube.append(frame, fallback);
     audio.hidden = true;
     youtube.hidden = false;
-    title.textContent = "YouTube";
+    title.textContent = saved.title;
     mountVideo(frame, youtube);
   } else {
     trackUrl = song.audioUrl.href;
-    title.textContent = song.audioUrl.pathname.split("/").pop() || song.audioUrl.hostname;
+    title.textContent =
+      song.audioUrl.pathname.split("/").pop() || song.audioUrl.hostname;
+    remember(trackUrl, title.textContent);
     audio.src = trackUrl;
     request = new AbortController();
-    analyzeLink(trackUrl, request.signal);
+    if (active?.result) restore(active.result);
+    else analyzeLink(trackUrl, request.signal);
   }
   player.hidden = false;
   link.value = "";
@@ -179,6 +221,18 @@ async function analyzeLink(url, signal) {
     const file = await response.blob();
     if (!signal.aborted) await analyze(file, url, signal);
   } catch {
-    if (!signal.aborted) message("Playback only. Import the audio file to get gesture guidance.");
+    if (!signal.aborted)
+      message("Playback only. Import the audio file to get gesture guidance.");
   }
 }
+
+document.addEventListener("clear-song", clearTrack);
+document.addEventListener("open-song", ({ detail: { song, file } }) => {
+  if (file) loadFile(file);
+  else {
+    link.value = song.id.startsWith("yt:")
+      ? "https://youtu.be/" + song.id.slice(3)
+      : song.id;
+    document.getElementById("link-form").requestSubmit();
+  }
+});
